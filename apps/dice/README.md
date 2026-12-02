@@ -2,7 +2,7 @@
 Read the [DICE Ticket Holders API](https://partners-endpoint.dice.fm/graphql/docs/index.html)
 from w6w. The integration uses the partner GraphQL endpoint at
 `https://partners-endpoint.dice.fm/graphql` and a bearer API token generated in **MIO**.
-It has ten actions and requires no database driver or new runtime capability.
+It has eleven actions and requires no database driver or new runtime capability.
 
 ## Connect
 
@@ -19,7 +19,8 @@ that same sign function before sending its probe. Actions use the runtime's sign
 | --- | --- |
 | `viewer-get` | Authenticated partner ID and name. |
 | `events-list` | One page of event metadata; optional start-date filter. |
-| `event-get` | One event by GraphQL ID, including artists, venues, and ticket types. |
+| `event-get` | One event by GraphQL ID, including artists, venues, ticket pools, and every ticket type with prices and price tiers. |
+| `ticket-types-list` | Every ticket type of one event in full (price, face value, door price, allocation, price tiers, pool) with sold, returned, net sold and remaining counts. |
 | `tickets-list` | Ticket-holder records, barcode, amounts, claim time, and ticket type; optional event ID. |
 | `orders-list` | Order amounts, purchase time, quantity, channel, and event; optional event ID and purchase date. |
 | `returns-list` | Returns and related ticket/order IDs; optional event ID and return date. |
@@ -36,6 +37,33 @@ personal data. Use the native query action to request a narrower selection for a
 A permission error fails the action; it is never reported as an empty list or a complete partial
 financial/attendance result. DICE's `optInPartners` is preserved as data, not interpreted as consent
 for any particular downstream use.
+
+## Ticket types and sales
+
+`ticket-types-list` takes an **Event ID** and returns `{ rows, rowCount, currency, pools, totals }`
+with no other event data. Each row is the full DICE `TicketType` (`price` is what a fan pays,
+`faceValue` is before fees, both in integer cents of `currency`), plus:
+
+| Field | Meaning |
+| --- | --- |
+| `soldQty` | Ticket records DICE lists for the type (`viewer.tickets` `totalCount`). |
+| `returnedQty` | Returns of tickets that are still in that list. |
+| `netSoldQty` | `soldQty − returnedQty`. |
+| `remainingQty` | Allocation minus net sold, from the type's own allocation and/or its pool. |
+| `pool` | The ticket pool the type draws from (`id`, `name`, `allocation`), or null. |
+
+On pooled events DICE reports `totalTicketAllocationQty: 0` on every type and holds the
+allocation on the **ticket pool** (verified live on 2026-12-02: five pools summed to the event's
+645). `remainingQty` therefore uses the pool, and `pools` repeats each pool's sold and remaining
+totals. DICE keeps some returned tickets in the ticket list and drops others; a return is
+subtracted only when its ticket is still listed, so `netSoldQty` never double-counts. A return's
+own `ticket.ticketType` comes back null, so types are resolved by reading those ticket IDs back
+through `viewer.tickets`. `totals.returnedQty` counts every return of the event.
+
+Counting costs one request per 25 types plus the event's returns (500 per page, at most 40 pages).
+It needs ticket and return access. Set **Include sold counts** off to read types and pools only.
+Archived types are included by default because they can still hold sold tickets; when hidden,
+they still count towards `pools` and `totals`.
 
 ## Rows and pagination
 
@@ -115,7 +143,8 @@ Tests cover every action, variable binding, continuation, nulls, failed/partial 
 and health classification. The implementation was checked against the published schema reference
 and live unauthenticated/invalid-token responses. On **2026-11-05**, all ten actions also passed
 authenticated, read-only checks through the real `@w6w/runtime` `loadApp` and `invoke` path using
-an in-memory connection. Verification covered a one-row page from every list, fetching an event
+an in-memory connection. On **2026-12-02** `ticket-types-list` ran against two real events through
+a live connection: per-type counts summed to the event's ticket total, and returns resolved to their types. Verification covered a one-row page from every list, fetching an event
 by its returned ID, continuing the event list with its returned cursor, partner metadata, and a
 native GraphQL partner query. The token was not stored, and no raw partner data was logged.
 

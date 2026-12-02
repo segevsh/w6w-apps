@@ -3,6 +3,7 @@ import viewer from "./actions/viewer-get.ts";
 import event from "./actions/event-get.ts";
 import events from "./actions/events-list.ts";
 import tickets from "./actions/tickets-list.ts";
+import ticketTypes from "./actions/ticket-types-list.ts";
 import orders from "./actions/orders-list.ts";
 import returns from "./actions/returns-list.ts";
 import extras from "./actions/extras-list.ts";
@@ -18,7 +19,19 @@ import newReturn from "./triggers/new-return.ts";
 import newTicketTransfer from "./triggers/new-ticket-transfer.ts";
 
 export default {
-  actions: [viewer, event, events, tickets, orders, returns, extras, transfers, genres, graphql],
+  actions: [
+    viewer,
+    event,
+    events,
+    ticketTypes,
+    tickets,
+    orders,
+    returns,
+    extras,
+    transfers,
+    genres,
+    graphql,
+  ],
   triggers: [newOrder, newReturn, newTicketTransfer],
   auth: [token],
   healthChecks: [api, service, quota],

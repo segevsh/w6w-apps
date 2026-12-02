@@ -469,7 +469,7 @@ depth: 682 apps, 2862 triggers, 1411 unaccounted list actions in 380 apps, n8n-p
 | apps/deepgram | 6 | 9 | 0 |
 | apps/deputy | 8 | 7 | 0 |
 | apps/dialpad | 6 | 8 | 0 |
-| apps/dice | 3 | 0 | 0 |
+| apps/dice | 3 | 1 | 0 |
 | apps/digistore24 | 5 | 9 | 0 |
 | apps/discord | 5 | 5 | 0 |
 | apps/dixa | 7 | 10 | 0 |

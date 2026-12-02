@@ -3098,7 +3098,10 @@
     "pollAction": "orders-list",
     "reason": "orders-list/returns-list/ticket-transfers-list each take a documented on-or-after filter (purchasedAfter/returnedAfter/transferredAfter); since-filter poll with id dedupe (https://partners-endpoint.dice.fm/graphql/docs/index.html)",
     "verified": "apps/dice/README.md Triggers section (verified 2026-11-09)",
-    "source": "hand"
+    "source": "hand",
+    "skipped": {
+      "ticket-types-list": "one event's ticket-type configuration with derived sales counts, not a feed of new records; no created/updated filter, and sales already trigger through new-order (https://partners-endpoint.dice.fm/graphql/docs/index.html)"
+    }
   },
   {
     "path": "apps/diffbot",

@@ -1,12 +1,15 @@
 import type { ActionDefinition } from "@w6w/types";
 import { isObject, query, requiredString } from "../lib/client.ts";
+import { TICKET_TYPE_FIELDS } from "../lib/ticket-types.ts";
 
 const action: ActionDefinition = {
   key: "event-get",
   type: "read",
   resource: "events",
   title: "Get event",
-  description: "Read a DICE event by its GraphQL ID, including venue and ticket-type metadata.",
+  description:
+    "Read a DICE event by its GraphQL ID, including venues, ticket pools and every ticket type " +
+    "with its prices and price tiers. Use List ticket types for sold and remaining counts.",
   params: [{
     key: "id",
     label: "Event ID",
@@ -22,7 +25,8 @@ const action: ActionDefinition = {
       `query W6WEvent($id: ID!) {
       node(id: $id) { __typename ... on Event {
         id name state startDatetime endDatetime description currency url updatedAt
-        totalTicketAllocationQty artists { name } venues { id name } ticketTypes { id name description }
+        totalTicketAllocationQty artists { name } venues { id name }
+        ticketPools { id name allocation } ticketTypes { ${TICKET_TYPE_FIELDS} }
       } }
     }`,
       { id },
