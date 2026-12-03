@@ -120,6 +120,13 @@ operations in one document. The action is conservatively marked `perform`, `idem
 because it forwards caller-authored documents without trying to infer their safety. The published
 API documents queries; this integration supplies no invented mutations.
 
+DICE sits behind Cloudflare, which answers HTTP 502/503/504 with a body marked `retryable` when
+DICE's origin hiccups (seen live on 2026-12-02: one 502 between successes). Named actions and the
+poll triggers retry those three statuses twice, after one and three seconds, then fail with
+"DICE is temporarily unavailable". Health and credential checks report the first answer as is.
+Other errors, including 429 and 500, are never retried. The native query action sends once,
+because it forwards caller-authored documents.
+
 Every response is checked for both HTTP errors and GraphQL errors, including HTTP 200 with
 `errors` and responses containing both `data` and `errors`. Upstream error messages are not
 copied into logs or exceptions because they can echo query values. Queries, variables, and row

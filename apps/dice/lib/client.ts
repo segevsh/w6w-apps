@@ -33,22 +33,45 @@ export async function responseData(response: Response): Promise<Record<string, u
   return body.data;
 }
 
+/** DICE's Cloudflare edge answers these when the origin hiccups; its own body says "retryable". */
+export const GATEWAY_STATUSES = new Set([502, 503, 504]);
+/** Waits before each retry of a gateway failure. Tests set this to zeros. */
+export const retryPolicy = { delaysMs: [1000, 3000] };
+
+export interface QueryOptions {
+  /** Retry a gateway failure. Off for caller-authored documents, which may not be idempotent. */
+  retry?: boolean;
+}
+
 export async function query(
   ctx: HookContext,
   document: string,
   variables: Record<string, unknown> = {},
   operationName?: string,
+  options: QueryOptions = {},
 ): Promise<Record<string, unknown>> {
-  const response = await ctx.fetch(API_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      query: document,
-      variables,
-      ...(operationName ? { operationName } : {}),
-    }),
+  const body = JSON.stringify({
+    query: document,
+    variables,
+    ...(operationName ? { operationName } : {}),
   });
-  return responseData(response);
+  const delays = options.retry === false ? [] : retryPolicy.delaysMs;
+  for (let attempt = 0;; attempt++) {
+    const response = await ctx.fetch(API_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body,
+    });
+    if (!GATEWAY_STATUSES.has(response.status)) return responseData(response);
+    await response.body?.cancel();
+    if (attempt >= delays.length) {
+      throw new Error(
+        `DICE is temporarily unavailable (HTTP ${response.status} from its gateway` +
+          (delays.length ? `, ${attempt + 1} attempts` : "") + "); try again in a minute.",
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
 }
 
 export function objectInput(value: unknown, field: string): Record<string, unknown> {

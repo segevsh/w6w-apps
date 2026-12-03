@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { objectInput, query } from "../../lib/client.ts";
+import { objectInput, query, retryPolicy } from "../../lib/client.ts";
 import { mockCtx } from "../_helpers.ts";
 import { unauthorized } from "../fixtures.ts";
 
@@ -53,5 +53,53 @@ test("JSON input allows object or serialized object and rejects nonobjects", () 
   assert.deepEqual(objectInput(undefined, "variables"), {});
   for (const input of [null, [], "[]", "null", "{bad", 1]) {
     assert.throws(() => objectInput(input, "variables"), /variables/);
+  }
+});
+
+const gateway = (status: number) => ({
+  status,
+  body: { title: `Error ${status}`, retryable: true, cloudflare_error: true },
+});
+test("a gateway 502/503/504 is retried, then the next answer is used", async () => {
+  const saved = retryPolicy.delaysMs;
+  retryPolicy.delaysMs = [0, 0];
+  try {
+    const { ctx, calls } = mockCtx([
+      gateway(502),
+      gateway(504),
+      { body: { data: { viewer: { id: "p" } } } },
+    ]);
+    assert.deepEqual(await query(ctx, "{ viewer { id } }"), { viewer: { id: "p" } });
+    assert.equal(calls.length, 3);
+    assert.equal(calls[2].body, calls[0].body);
+  } finally {
+    retryPolicy.delaysMs = saved;
+  }
+});
+test("a gateway failure that persists names the outage, not a generic failure", async () => {
+  const saved = retryPolicy.delaysMs;
+  retryPolicy.delaysMs = [0, 0];
+  try {
+    const { ctx, calls } = mockCtx([gateway(502), gateway(503), gateway(502)]);
+    await assert.rejects(
+      () => query(ctx, "{ viewer { id } }"),
+      /temporarily unavailable \(HTTP 502 from its gateway, 3 attempts\)/,
+    );
+    assert.equal(calls.length, 3);
+  } finally {
+    retryPolicy.delaysMs = saved;
+  }
+});
+test("retry: false sends once; other 5xx and 429 are never retried", async () => {
+  const once = mockCtx([gateway(502)]);
+  await assert.rejects(
+    () => query(once.ctx, "{ viewer { id } }", {}, undefined, { retry: false }),
+    /temporarily unavailable \(HTTP 502 from its gateway\)/,
+  );
+  assert.equal(once.calls.length, 1);
+  for (const status of [500, 429]) {
+    const { ctx, calls } = mockCtx([{ status, body: { data: {} } }]);
+    await assert.rejects(() => query(ctx, "{ viewer { id } }"), new RegExp(String(status)));
+    assert.equal(calls.length, 1);
   }
 });

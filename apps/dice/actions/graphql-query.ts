@@ -40,7 +40,7 @@ const action: ActionDefinition = {
     const operationName = input.operationName === undefined || input.operationName === ""
       ? undefined
       : requiredString(input.operationName, "operationName");
-    return { data: await query(ctx, document, variables, operationName) };
+    return { data: await query(ctx, document, variables, operationName, { retry: false }) };
   },
 };
 export default action;
