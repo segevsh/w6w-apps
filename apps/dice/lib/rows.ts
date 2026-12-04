@@ -1,5 +1,8 @@
-import type { ActionDefinition, Param } from "@w6w/types";
+import type { ActionDefinition } from "@w6w/types";
 import { isObject, objectInput, query, requiredString } from "./client.ts";
+import { fieldParams, selectFields, withFieldsHint } from "./fields.ts";
+import { applyFilters, type Filter } from "./filters.ts";
+import { declaredVariables, overrideParam, readOverride } from "./override.ts";
 
 export interface RowsResult {
   rows: Record<string, unknown>[];
@@ -45,12 +48,40 @@ export interface ListSpec {
   title: string;
   resource: string;
   whereType: string;
+  /** The schema type of each row (see ./schema.ts). */
+  nodeType: string;
+  /** Default selection; callers add to it (or replace it) through the Fields param. */
   fields: string;
-  filters?: Array<{ key: string; field: string; operator: string; param: Param }>;
+  /** A sample selection shown as the Fields placeholder and in its hint. */
+  fieldsExample: string;
+  filters?: Filter[];
+}
+
+/**
+ * A list result. Under a Query override, `data` carries the raw GraphQL data and the row fields
+ * are present only when the document still returns this resource's connection.
+ */
+export type ListResult = Partial<RowsResult> & { data?: Record<string, unknown> };
+
+function listDocument(spec: ListSpec, fields: string): string {
+  return `query W6WRows($first: Int, $after: String, $where: ${spec.whereType}) {
+  viewer {
+    ${spec.resource}(first: $first, after: $after, where: $where) {
+      totalCount
+      pageInfo { endCursor hasNextPage }
+      edges { node { ${fields} } }
+    }
+  }
+}`;
+}
+
+function looksLikeConnection(value: unknown): boolean {
+  return isObject(value) && Array.isArray(value.edges) && isObject(value.pageInfo);
 }
 
 /** The constants in each action are schema-verified; every caller value is a GraphQL variable. */
-export function listAction(spec: ListSpec): ActionDefinition<Record<string, unknown>, RowsResult> {
+export function listAction(spec: ListSpec): ActionDefinition<Record<string, unknown>, ListResult> {
+  const filters = spec.filters ?? [];
   return {
     key: spec.key,
     title: spec.title,
@@ -59,7 +90,8 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
     description:
       "Fetch one page of DICE partner records. Pass page.nextCursor as After to continue.",
     params: [
-      ...(spec.filters ?? []).map((f) => f.param),
+      ...filters.map((f) => f.param),
+      ...fieldParams(spec.nodeType, spec.fieldsExample),
       {
         key: "first",
         label: "Page size",
@@ -81,6 +113,7 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
         advanced: true,
         hint: `DICE ${spec.whereType} object. Cannot duplicate a filter set above.`,
       },
+      overrideParam(listDocument(spec, spec.fields), "$first, $after and $where"),
     ],
     output: [
       { key: "rows", type: "array", label: "Rows" },
@@ -89,53 +122,31 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
       { key: "pageInfo", type: "object", label: "DICE pagination" },
       { key: "page.hasMore", type: "boolean", label: "More pages" },
       { key: "page.nextCursor", type: "string", label: "Next cursor" },
+      { key: "data", type: "object", label: "GraphQL data (Query override only)" },
     ],
     async execute(input, ctx) {
       const first = input.first ?? 50;
       if (typeof first !== "number" || !Number.isInteger(first) || first < 1 || first > 500) {
         throw new Error("first must be an integer from 1 to 500.");
       }
-      const where = { ...objectInput(input.where, "where") };
-      for (const filter of spec.filters ?? []) {
-        const value = input[filter.key];
-        if (value === undefined || value === "") continue;
-        requiredString(value, filter.key);
-        if (Object.hasOwn(where, filter.field)) {
-          throw new Error(`where.${filter.field} duplicates ${filter.key}.`);
-        }
-        where[filter.field] = { [filter.operator]: value };
-      }
+      const override = readOverride(input);
+      const fields = override ? "" : selectFields(spec.nodeType, spec.fields, input);
+      const where = applyFilters({ ...objectInput(input.where, "where") }, filters, input);
       const variables: Record<string, unknown> = { first };
       if (input.after !== undefined && input.after !== "") {
         variables.after = requiredString(input.after, "after");
       }
       if (Object.keys(where).length) variables.where = where;
-      const data = await query(
-        ctx,
-        `query W6WRows($first: Int, $after: String, $where: ${spec.whereType}) {
-        viewer { ${spec.resource}(first: $first, after: $after, where: $where) {
-          totalCount pageInfo { endCursor hasNextPage } edges { node { ${spec.fields} } }
-        } }
-      }`,
-        variables,
+      const document = override ?? listDocument(spec, fields);
+      const data = await withFieldsHint(
+        input,
+        () => query(ctx, document, override ? declaredVariables(override, variables) : variables),
       );
-      return rowsResult(isObject(data.viewer) ? data.viewer[spec.resource] : undefined);
+      const connection = isObject(data.viewer) ? data.viewer[spec.resource] : undefined;
+      if (!override) return rowsResult(connection);
+      return looksLikeConnection(connection) ? { ...rowsResult(connection), data } : { data };
     },
   };
 }
 
-export const eventFilter = {
-  key: "eventId",
-  field: "eventId",
-  operator: "eq",
-  param: {
-    key: "eventId",
-    label: "Event ID",
-    type: "string",
-    hint: "DICE GraphQL event ID (not the public event URL).",
-  } as Param,
-};
-
-export function dateFilter(key: string, field: string, label: string) {
-  return { key, field, operator: "gte", param: { key, label, type: "datetime" } as Param };
-}
+export { dateFilter, eventFilter } from "./filters.ts";

@@ -1,10 +1,11 @@
 import type { ActionDefinition } from "@w6w/types";
 import ordersList from "../actions/orders-list.ts";
+import { fieldParams } from "../lib/fields.ts";
 import { sinceTrigger } from "../lib/triggers.ts";
 
 const rows = (value: unknown): unknown[] => (value as { rows?: unknown[] }).rows ?? [];
 
-export default sinceTrigger<{ eventId?: string }>({
+export default sinceTrigger<{ eventId?: string; fields?: string }>({
   key: "new-order",
   title: "New Order",
   description: "The run gets each newly purchased DICE order.",
@@ -13,7 +14,7 @@ export default sinceTrigger<{ eventId?: string }>({
     label: "Event ID",
     type: "string",
     hint: "Only orders for this DICE GraphQL event ID. Leave empty for every event.",
-  }],
+  }, fieldParams("Order", "fan { email } tickets { ticketType { name } }")[0]],
   async load(since, params, ctx, at) {
     const out: unknown[] = [];
     let after: string | undefined = at;
@@ -23,6 +24,7 @@ export default sinceTrigger<{ eventId?: string }>({
         purchasedAfter: since,
         first: 100,
         ...(params.eventId ? { eventId: params.eventId } : {}),
+        ...(params.fields ? { fields: params.fields } : {}),
         ...(after ? { after } : {}),
       }, ctx) as { rows?: unknown[]; page?: { hasMore?: boolean; nextCursor?: string | null } };
       out.push(...rows(result));
