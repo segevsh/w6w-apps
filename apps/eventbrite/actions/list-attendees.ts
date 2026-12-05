@@ -1,6 +1,8 @@
 import type { ActionDefinition } from "@w6w/types";
 import { EventbriteClient, type EventbriteListResponse } from "../lib/client.ts";
+import { ATTENDEE_EXPANSIONS } from "../lib/expansions.ts";
 import { resolveEventbriteFields } from "../lib/fields.ts";
+import { idList } from "../lib/id-list.ts";
 import { toEventbriteTime } from "../lib/time.ts";
 import {
   continuationParam,
@@ -21,6 +23,9 @@ interface Input {
   scopeId: string;
   status?: "attending" | "not_attending" | "unpaid";
   changedSince?: string;
+  /** Event scope only: comma-separated, or an array from an upstream step. */
+  attendeeIds?: string | string[];
+  expand?: string;
   /** Event scope only: the organization endpoint answers 400 to `page_size`. */
   pageSize?: number;
   page?: number;
@@ -71,6 +76,21 @@ const listAttendees: ActionDefinition<Input> = {
       ],
     },
     { key: "changedSince", label: "Changed since (ISO datetime)", type: "string" },
+    {
+      key: "attendeeIds",
+      label: "Attendee IDs",
+      type: "string",
+      hint: "Comma-separated. Only these attendees. Event scope only.",
+      showIf: { field: "scope", equals: "event" },
+    },
+    {
+      key: "expand",
+      label: "Expand",
+      type: "multiselect",
+      options: ATTENDEE_EXPANSIONS,
+      config: { valueFormat: "csv" },
+      hint: "Related records to include on each attendee.",
+    },
     pageSizeParam({
       hint: "Attendees per page, 1–200. Eventbrite returns 50 when blank. Event scope only.",
       showIf: { field: "scope", equals: "event" },
@@ -101,6 +121,8 @@ const listAttendees: ActionDefinition<Input> = {
       query: {
         status: input.status,
         changed_since: toEventbriteTime(input.changedSince),
+        attendee_ids: input.scope === "event" ? idList(input.attendeeIds) : undefined,
+        expand: input.expand,
         page_size: input.scope === "event" ? pageSizeQuery(input.pageSize) : undefined,
         page: pageQuery(input.page),
         continuation: input.continuation,

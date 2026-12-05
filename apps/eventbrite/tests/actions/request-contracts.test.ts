@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertThrows } from "../_assert.ts";
+import { assert, assertEquals, assertRejects, assertThrows } from "../_assert.ts";
 import { mockCtx } from "../_helpers.ts";
 import attendees from "../../actions/list-attendees.ts";
 import orders from "../../actions/list-orders.ts";
@@ -119,11 +119,15 @@ test("events: a blank Scope ID falls back to Organization ID", async () => {
 });
 
 for (const scope of ["venue", "series"] as const) {
-  test(`events: ${scope} cannot reuse Organization ID or sort by name`, () => {
+  test(`events: ${scope} cannot reuse Organization ID or sort by name`, async () => {
     const { ctx, calls } = mockCtx();
-    assertThrows(() => events.execute!({ scope, organizationId: "123" }, ctx), Error, "scopeId");
-    assertThrows(
-      () => events.execute!({ scope, scopeId: "123", orderBy: "name_asc" }, ctx),
+    await assertRejects(
+      async () => await events.execute!({ scope, organizationId: "123" }, ctx),
+      Error,
+      "scopeId",
+    );
+    await assertRejects(
+      async () => await events.execute!({ scope, scopeId: "123", orderBy: "name_asc" }, ctx),
       Error,
       "Organization scope",
     );

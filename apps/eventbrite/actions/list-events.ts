@@ -9,6 +9,8 @@ import {
   PAGINATION_SAMPLE,
 } from "../lib/outputs.ts";
 import { continuationParam, pageParam, pageQuery, pageSizeQuery } from "../lib/paging.ts";
+import { idList } from "../lib/id-list.ts";
+import { startRange, startRangeQuery, trimToRange } from "../lib/start-range.ts";
 
 interface Input {
   scope?: "organization" | "venue" | "series";
@@ -23,6 +25,13 @@ interface Input {
   onlyPublic?: boolean;
   startDateRangeStart?: string;
   startDateRangeEnd?: string;
+  venueFilter?: string | string[];
+  organizerFilter?: string | string[];
+  eventIds?: string | string[];
+  eventIdsToExclude?: string | string[];
+  currencyFilter?: string;
+  inventoryTypeFilter?: string;
+  seriesFilter?: string;
   pageSize?: number;
   page?: number;
   continuation?: string;
@@ -133,14 +142,85 @@ const listEvents: ActionDefinition<Input> = {
       row: "startRange",
       label: "Start date range start",
       type: "string",
-      hint: "ISO datetime. Series scope only.",
+      hint: "Events starting at or after it: an ISO datetime, or a date for the event's local day.",
     },
     {
       key: "startDateRangeEnd",
       row: "startRange",
       label: "Start date range end",
       type: "string",
-      hint: "ISO datetime. Series scope only.",
+      hint: "Events starting at or before it: an ISO datetime, or a date (that whole local day).",
+    },
+    {
+      key: "venueFilter",
+      row: "orgIds",
+      label: "Venue IDs",
+      type: "string",
+      placeholder: "300177793, 300257488",
+      hint: "Comma-separated. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "organizerFilter",
+      row: "orgIds",
+      label: "Organizer IDs",
+      type: "string",
+      hint: "Comma-separated. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "eventIds",
+      row: "eventIds",
+      label: "Only event IDs",
+      type: "string",
+      hint: "Comma-separated. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "eventIdsToExclude",
+      row: "eventIds",
+      label: "Exclude event IDs",
+      type: "string",
+      hint: "Comma-separated. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "seriesFilter",
+      row: "kinds",
+      label: "Series filter",
+      type: "multiselect",
+      options: [
+        { value: "allevents", label: "All events" },
+        { value: "nonseries", label: "Single events (not in a series)" },
+        { value: "children", label: "Series occurrences" },
+        { value: "parents", label: "Series parents" },
+        { value: "allseries", label: "All series events" },
+      ],
+      config: { valueFormat: "csv" },
+      hint: "Overrides Include series parents. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "inventoryTypeFilter",
+      row: "kinds",
+      label: "Inventory type",
+      type: "multiselect",
+      options: [
+        { value: "limited", label: "General admission" },
+        { value: "reserved", label: "Reserved seating" },
+        { value: "externally_ticketed", label: "Externally ticketed" },
+      ],
+      config: { valueFormat: "csv" },
+      hint: "Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
+    },
+    {
+      key: "currencyFilter",
+      label: "Currency",
+      type: "string",
+      placeholder: "USD",
+      hint: "ISO 4217 code. Organization scope only.",
+      showIf: { field: "scope", notIn: ["venue", "series"] },
     },
     {
       key: "pageSize",
@@ -175,7 +255,7 @@ const listEvents: ActionDefinition<Input> = {
   },
   idempotent: true,
 
-  execute(input, ctx) {
+  async execute(input, ctx) {
     const client = new EventbriteClient(ctx);
     const scope = input.scope ?? "organization";
     const id = encodeURIComponent(
@@ -191,6 +271,8 @@ const listEvents: ActionDefinition<Input> = {
     if (scope !== "organization" && ["name_asc", "name_desc"].includes(input.orderBy ?? "")) {
       throw new Error("Sorting events by name is only supported with Organization scope.");
     }
+    const range = startRange(input.startDateRangeStart, input.startDateRangeEnd);
+    const dates = startRangeQuery(range, scope);
     const common = {
       order_by: input.orderBy,
       page: pageQuery(input.page),
@@ -199,35 +281,48 @@ const listEvents: ActionDefinition<Input> = {
     };
 
     if (scope === "venue") {
-      return client.request<EventbriteListResponse<"events">>(`/venues/${id}/events/`, {
-        query: {
-          ...common,
-          status: input.status,
-          only_public: input.onlyPublic,
-        },
-      });
+      const res = await client.request<EventbriteListResponse<"events">>(
+        `/venues/${id}/events/`,
+        { query: { ...common, ...dates, status: input.status, only_public: input.onlyPublic } },
+      );
+      return trimToRange(res, range);
     }
     if (scope === "series") {
-      return client.request<EventbriteListResponse<"events">>(`/series/${id}/events/`, {
+      const res = await client.request<EventbriteListResponse<"events">>(
+        `/series/${id}/events/`,
+        {
+          query: {
+            ...common,
+            ...dates,
+            time_filter: input.timeFilter,
+            page_size: pageSizeQuery(input.pageSize),
+          },
+        },
+      );
+      return trimToRange(res, range);
+    }
+    const res = await client.request<EventbriteListResponse<"events">>(
+      `/organizations/${id}/events/`,
+      {
         query: {
           ...common,
+          status: input.status ?? "live",
+          name_filter: input.nameFilter,
           time_filter: input.timeFilter,
-          "start_date.range_start": input.startDateRangeStart,
-          "start_date.range_end": input.startDateRangeEnd,
-          page_size: pageSizeQuery(input.pageSize),
+          show_series_parent: input.showSeriesParent,
+          series_filter: input.seriesFilter,
+          venue_filter: idList(input.venueFilter),
+          organizer_filter: idList(input.organizerFilter),
+          event_ids: idList(input.eventIds),
+          event_ids_to_exclude: idList(input.eventIdsToExclude),
+          currency_filter: input.currencyFilter?.trim().toUpperCase(),
+          inventory_type_filter: input.inventoryTypeFilter,
+          page_size: pageSizeQuery(input.pageSize) ?? 100,
+          ...dates,
         },
-      });
-    }
-    return client.request<EventbriteListResponse<"events">>(`/organizations/${id}/events/`, {
-      query: {
-        ...common,
-        status: input.status ?? "live",
-        name_filter: input.nameFilter,
-        time_filter: input.timeFilter,
-        show_series_parent: input.showSeriesParent,
-        page_size: pageSizeQuery(input.pageSize) ?? 100,
       },
-    });
+    );
+    return trimToRange(res, range);
   },
 };
 

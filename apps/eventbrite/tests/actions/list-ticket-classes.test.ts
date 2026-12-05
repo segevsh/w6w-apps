@@ -19,3 +19,29 @@ test("list-ticket-classes: forSale=true switches path to /ticket_classes/for_sal
   assertEquals(url.pathname, "/v3/events/evt-1/ticket_classes/for_sale/");
   assertEquals(url.searchParams.get("continuation"), "c1");
 });
+
+test("list-ticket-classes: category and holds on the full list", async () => {
+  const { ctx, calls } = mockCtx([{ body: { ticket_classes: [], pagination: {} } }]);
+  await action.execute!(
+    { eventId: "e1", category: "admission,add_on", includeHolds: true, code: "X" },
+    ctx,
+  );
+  const url = new URL(calls[0].url);
+  assertEquals(url.pathname, "/v3/events/e1/ticket_classes/");
+  assertEquals(url.searchParams.get("category"), "admission,add_on");
+  assertEquals(url.searchParams.get("include_holds"), "true");
+  assertEquals(url.searchParams.get("code"), null);
+});
+
+test("list-ticket-classes: promo code and hold on the for-sale list", async () => {
+  const { ctx, calls } = mockCtx([{ body: { ticket_classes: [], pagination: {} } }]);
+  await action.execute!(
+    { eventId: "e1", forSale: true, code: " VIP ", holdId: "H123", category: "donation" },
+    ctx,
+  );
+  const url = new URL(calls[0].url);
+  assertEquals(url.pathname, "/v3/events/e1/ticket_classes/for_sale/");
+  assertEquals(url.searchParams.get("code"), "VIP");
+  assertEquals(url.searchParams.get("hold_id"), "H123");
+  assertEquals(url.searchParams.get("category"), null);
+});

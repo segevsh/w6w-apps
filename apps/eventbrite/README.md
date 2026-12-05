@@ -60,6 +60,24 @@ Where the blueprint disagrees with itself, the actions follow the vendor's worki
 - **Scope-specific filters** stay within their documented endpoints: unpaid attendees require
   Event scope; order status and email filters apply to Event/Organization scopes; sorting
   events by name requires Organization scope.
+- **Start date range** (`list-events`, every scope). Measured on the live API, 2026-12-05: the
+  organization endpoint takes `start_date.range_start`/`range_end` although the reference does not
+  list them, as `YYYY-MM-DD` only, both or neither, matched against the event's *local* calendar
+  date. The venue endpoint takes `YYYY-MM-DDThh:mm:ssZ` only, also needs both ends, and compares
+  against the event's local wall-clock time, ignoring the `Z`. So an ISO datetime bound is sent
+  widened by a day (covering any UTC offset) and the returned page is trimmed to the exact instant
+  on each event's `start.utc`; a bare date (`2026-12-05`) keeps Eventbrite's meaning, that local
+  day, inclusive. A missing end is filled with an open bound (`1900-01-01` / `2099-12-31`;
+  `9999-12-31` is a 500).
+- **Organization event filters** — venue IDs, organizer IDs, only/exclude event IDs, currency,
+  inventory type and series filter — are sent as comma-separated lists and were each measured to
+  narrow the result (2026-12-05).
+- **Attendee expansions** offer every value measured to work. `assigned_number` is left out: the
+  event attendees endpoint answers 500 to it. That endpoint also ignores unknown parameters rather
+  than refusing them, so a typo there filters nothing.
+- **Ticket classes.** `pos` is not offered: the list refuses `at_the_door` and for-sale accepts
+  only `online`, its default. Category and Include holds apply to the full list; Promo code and
+  Hold ID to the for-sale list.
 
 ## Get resource by URL
 

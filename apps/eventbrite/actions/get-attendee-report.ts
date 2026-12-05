@@ -1,9 +1,11 @@
 import type { ActionDefinition } from "@w6w/types";
 import { REPORT_OUTPUT, REPORT_SAMPLE } from "../lib/outputs.ts";
+import { idList } from "../lib/id-list.ts";
 import { EventbriteClient } from "../lib/client.ts";
 
 interface Input {
-  eventIds: string[];
+  /** An array, or a comma-separated string mapped from an expression. */
+  eventIds: string[] | string;
   eventStatus?: string;
   startDate?: string;
   endDate?: string;
@@ -96,7 +98,7 @@ const action: ActionDefinition<Input> = {
     const client = new EventbriteClient(ctx);
     return client.request("/reports/attendees/", {
       query: {
-        event_ids: input.eventIds.join(","),
+        event_ids: idList(input.eventIds),
         event_status: input.eventStatus,
         start_date: input.startDate,
         end_date: input.endDate,

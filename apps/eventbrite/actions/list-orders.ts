@@ -26,6 +26,8 @@ interface Input {
   timeFilter?: string;
   onlyEmails?: string;
   excludeEmails?: string;
+  /** Event scope only. */
+  refundRequestStatuses?: string;
   expand?: string;
   /** Event and Organization scope only: the user endpoint answers 400 to `page_size`. */
   pageSize?: number;
@@ -126,6 +128,21 @@ const listOrders: ActionDefinition<Input> = {
       showIf: { field: "scope", notIn: ["user"] },
     },
     {
+      key: "refundRequestStatuses",
+      label: "Refund request status",
+      type: "multiselect",
+      options: [
+        { value: "pending", label: "Pending" },
+        { value: "completed", label: "Completed" },
+        { value: "outside_policy", label: "Outside policy" },
+        { value: "disputed", label: "Disputed" },
+        { value: "denied", label: "Denied" },
+      ],
+      config: { valueFormat: "csv" },
+      hint: "Only orders with a refund request in one of these states. Event scope only.",
+      showIf: { field: "scope", equals: "event" },
+    },
+    {
       key: "expand",
       label: "Expand",
       type: "multiselect",
@@ -165,6 +182,7 @@ const listOrders: ActionDefinition<Input> = {
         changed_since: toEventbriteTime(input.changedSince),
         time_filter: input.scope === "user" ? input.timeFilter : undefined,
         only_emails: input.scope === "user" ? undefined : input.onlyEmails,
+        refund_request_statuses: input.scope === "event" ? input.refundRequestStatuses : undefined,
         exclude_emails: input.scope === "user" ? undefined : input.excludeEmails,
         expand: input.expand ?? DEFAULT_EXPAND,
         page_size: input.scope === "user" ? undefined : pageSizeQuery(input.pageSize),

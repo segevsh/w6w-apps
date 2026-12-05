@@ -35,3 +35,18 @@ export const ORDER_EXPANSIONS: Option[] = [
   { value: "ticket_buyer_settings", label: "Ticket buyer settings" },
   { value: "contact_list_preferences", label: "Contact list preferences" },
 ];
+
+// Measured on the live API, 2026-12-05 (event attendees). `assigned_number` is left out: it
+// answers 500 INTERNAL_ERROR on every request that names it.
+export const ATTENDEE_EXPANSIONS: Option[] = [
+  { value: "event", label: "Event" },
+  { value: "order", label: "Order" },
+  { value: "ticket_class", label: "Ticket class" },
+  { value: "promotional_code", label: "Promotional code" },
+  { value: "answers", label: "Answers" },
+  { value: "survey", label: "Survey" },
+  { value: "survey_responses", label: "Survey responses" },
+  { value: "category", label: "Category" },
+  { value: "assigned_unit", label: "Assigned seat" },
+  { value: "contact_list_preferences", label: "Contact list preferences" },
+];

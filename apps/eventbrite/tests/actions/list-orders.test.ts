@@ -97,3 +97,23 @@ test("list-orders: a blank changed_since is not sent; a non-date is refused befo
   assertEquals(message.startsWith("Changed since:"), true);
   assertEquals(bad.calls.length, 0);
 });
+
+test("list-orders: refund request statuses on event scope only", async () => {
+  const { ctx, calls } = mockCtx([
+    { body: { orders: [], pagination: {} } },
+    { body: { orders: [], pagination: {} } },
+  ]);
+  await action.execute!(
+    { scope: "event", scopeId: "e1", refundRequestStatuses: "pending,disputed" },
+    ctx,
+  );
+  await action.execute!(
+    { scope: "organization", scopeId: "o1", refundRequestStatuses: "pending" },
+    ctx,
+  );
+  assertEquals(
+    new URL(calls[0].url).searchParams.get("refund_request_statuses"),
+    "pending,disputed",
+  );
+  assertEquals(new URL(calls[1].url).searchParams.get("refund_request_statuses"), null);
+});

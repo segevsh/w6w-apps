@@ -14,3 +14,9 @@ test("get-attendee: GETs /events/{eventId}/attendees/{attendeeId}/", async () =>
   assertEquals(calls[0].method, "GET");
   assertEquals(result, body);
 });
+
+test("get-attendee: sends expand when set", async () => {
+  const { ctx, calls } = mockCtx([{ body: { id: "a1" } }]);
+  await action.execute!({ eventId: "e1", attendeeId: "a1", expand: "order,event" }, ctx);
+  assertEquals(new URL(calls[0].url).searchParams.get("expand"), "order,event");
+});
