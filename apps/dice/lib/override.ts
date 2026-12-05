@@ -1,4 +1,5 @@
 import type { Param } from "@w6w/types";
+import { hasChosenFields } from "./fields.ts";
 
 /**
  * Query override: the caller replaces the GraphQL document an action would send. The action
@@ -17,7 +18,7 @@ export function overrideParam(placeholder: string, variables: string): Param {
     placeholder,
     hint: "Replace the GraphQL query this action sends (the placeholder is the query it builds). " +
       `Declare any of ${variables} to receive the values set above. ` +
-      "Cannot be combined with Fields.",
+      "Cannot be combined with the field options.",
   };
 }
 
@@ -37,9 +38,8 @@ export function readOverride(input: Record<string, unknown>): string | undefined
       "Query override only runs queries; use the Run GraphQL query action for anything else.",
     );
   }
-  const hasFields = typeof input.fields === "string" && input.fields.trim() !== "";
-  if (hasFields || input.onlyFields === true) {
-    throw new Error("Use either Fields or Query override, not both.");
+  if (hasChosenFields(input) || input.onlyFields === true) {
+    throw new Error("Use either the field options or Query override, not both.");
   }
   return raw;
 }

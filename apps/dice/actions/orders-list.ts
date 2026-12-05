@@ -9,7 +9,7 @@ export default listAction({
   whereType: "OrderWhereInput",
   fields:
     "id purchasedAt quantity salesChannel fullPrice commission diceCommission total event { id name currency }",
-  fieldsExample: "fan { firstName lastName email } tickets { ticketType { name } }",
+  fieldsExample: "tickets { ticketType { name priceTiers { name } } }",
   filters: [
     eventFilter,
     dateFilter("purchasedAfter", "purchasedAt", "Purchased on or after"),

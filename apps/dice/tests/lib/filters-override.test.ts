@@ -188,11 +188,11 @@ test("override: refuses mutations, Fields alongside, and non-strings before any 
   await assert.rejects(
     async () =>
       await eventsList.execute({ query: "{ viewer { id } }", fields: "images { url }" }, ctx),
-    /either Fields or Query override/,
+    /either the field options or Query override/,
   );
   await assert.rejects(
     async () => await eventGet.execute({ id: "e", query: "{ x }", onlyFields: true }, ctx),
-    /either Fields or Query override/,
+    /either the field options or Query override/,
   );
   await assert.rejects(async () => await eventsList.execute({ query: 7 }, ctx), /query must be/);
   assert.equal(calls.length, 0);

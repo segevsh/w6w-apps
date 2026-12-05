@@ -8,7 +8,7 @@ export default listAction({
   nodeType: "Event",
   whereType: "EventWhereInput",
   fields: "id name state startDatetime endDatetime updatedAt currency url",
-  fieldsExample: "images { type url } venues { city displayedAddress } artists { name }",
+  fieldsExample: "tickets(first: 5) { totalCount }",
   filters: [
     dateFilter("startsAfter", "startDatetime", "Starts on or after"),
     dateFilter("startsBefore", "startDatetime", "Starts before", "lt"),

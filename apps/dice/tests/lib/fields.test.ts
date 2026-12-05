@@ -43,7 +43,7 @@ test("fields: every list action's defaults are valid schema selections", async (
   for (const [action, resource] of LISTS) {
     const query = await listQuery(action, resource);
     assert.match(query, /edges \{ node \{ id /, action.key);
-    assert.ok(action.params!.some((p) => p.key === "fields"), action.key);
+    assert.ok(action.params!.some((p) => p.key === "customFields"), action.key);
     assert.ok(action.params!.some((p) => p.key === "onlyFields"), action.key);
   }
 });
@@ -104,9 +104,9 @@ test("fields: onlyFields replaces the defaults; empty fields keeps them", () => 
   );
   assert.equal(selectFields("Order", "id total", { fields: "" }), "id total");
   assert.equal(selectFields("Order", "id total", {}), "id total");
-  assert.throws(() => selectFields("Order", "id", { onlyFields: true }), /fields is required/);
+  assert.throws(() => selectFields("Order", "id", { onlyFields: true }), /Pick at least one field/);
   assert.throws(() => selectFields("Order", "id", { onlyFields: "yes" }), /boolean/);
-  assert.throws(() => selectFields("Order", "id", { fields: 3 }), /selection string/);
+  assert.throws(() => selectFields("Order", "id", { fields: 3 }), /list of field paths/);
 });
 
 test("fields: schema errors name the problem and the available fields", () => {
@@ -157,8 +157,83 @@ test("fields: invalid fields fail before any request", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("picker: events offer plain-language paths, grouped, without the defaults", () => {
+  const options = eventsList.params!.find((p) => p.key === "fields")!;
+  assert.equal(options.type, "multiselect");
+  const list = options.options as { value: string; label: string }[];
+  const byValue = new Map(list.map((o) => [o.value, o.label]));
+  assert.equal(byValue.get("images.url"), "Images (flyer) › URL");
+  assert.equal(byValue.get("images.*"), "Images (flyer) › all fields");
+  assert.equal(byValue.get("venues.displayedAddress"), "Venues (location) › Displayed address");
+  assert.equal(byValue.get("venues.*"), "Venues (location) › all fields");
+  assert.equal(byValue.get("artists.name"), "Artists (lineup) › Name");
+  assert.equal(byValue.get("description"), "Description");
+  assert.ok(!byValue.has("name") && !byValue.has("id"), "defaults are always returned");
+  assert.ok(!byValue.has("artists.*"), "a one-field record needs no all-fields entry");
+  assert.ok(![...byValue.keys()].some((v) => v.startsWith("tickets")), "no paginated lists");
+  assert.match(
+    options.hint!,
+    /Add more details to each event\. Always included: ID, name, state, start time, end time, updated at, currency, URL\./,
+  );
+  assert.ok(list.length < 120, `${list.length} options`);
+});
+
+test("picker: orders reach small records two levels down, not big ones", () => {
+  const list = ordersList.params!.find((p) => p.key === "fields")!.options as { value: string }[];
+  const values = new Set(list.map((o) => o.value));
+  for (
+    const v of ["fan.email", "tickets.seat.name", "tickets.priceTier.price", "event.venues.city"]
+  ) {
+    assert.equal(values.has(v), v !== "event.venues.city", v);
+  }
+  assert.ok(!values.has("event.name"), "a default subfield is not offered again");
+  assert.ok(values.has("event.description"));
+  for (const action of LISTS.map(([a]) => a)) {
+    const picker = action.params!.find((p) => p.key === "fields");
+    if (action.key === "genre-types-list") {
+      assert.equal(picker, undefined, "nothing to pick beyond id and name");
+      continue;
+    }
+    const n = (picker!.options as unknown[]).length;
+    assert.ok(n > 0 && n < 120, `${action.key}: ${n} options`);
+  }
+});
+
+test("picker: picked paths become one merged selection", async () => {
+  const query = await listQuery(eventsList as ActionDefinition, "events", {
+    fields: ["images.*", "venues.city", "venues.displayedAddress", "description"],
+  });
+  assert.match(
+    query,
+    /url images \{ type url \} venues \{ city displayedAddress \} description \}/,
+  );
+  const merged = await listQuery(ordersList as ActionDefinition, "orders", {
+    fields: ["fan.email", "event.description", "tickets.seat.name"],
+    customFields: "tickets { ticketType { name } }",
+  });
+  assert.match(
+    merged,
+    /event \{ id name currency description \} fan \{ email \} tickets \{ seat \{ name \} ticketType \{ name \} \}/,
+  );
+});
+
+test("picker: unknown or incomplete paths fail with the fields that exist", () => {
+  assert.throws(
+    () => selectFields("Event", "id", { fields: ["venues.town"] }),
+    /Venue has no field "town" \(in venues\.town\)\. Fields on Venue: id, name/,
+  );
+  assert.throws(() => selectFields("Event", "id", { fields: ["venues"] }), /venues\.\* or one/);
+  assert.throws(() => selectFields("Event", "id", { fields: ["venues city"] }), /not a field path/);
+  assert.throws(() => selectFields("Event", "id", { fields: [3] }), /not a field path/);
+  assert.throws(() => selectFields("Event", "id", { customFields: 3 }), /customFields/);
+  assert.equal(
+    selectFields("Event", "id", { fields: ["images.url"], onlyFields: true }),
+    "images { url }",
+  );
+});
+
 test("fields: the new-order trigger forwards its fields to the order list", async () => {
-  const input = { params: { fields: "fan { email }" }, subscriptionId: "sub-1" };
+  const input = { params: { fields: ["fan.email"] }, subscriptionId: "sub-1" };
   const empty = {
     totalCount: 0,
     pageInfo: { hasNextPage: false, endCursor: null },
@@ -175,7 +250,7 @@ test("fields: a DICE 500 after a custom selection says the fields are the likely
   const { ctx } = mockCtx([{ status: 500, body: "Internal Server Error" }]);
   await assert.rejects(
     async () => await returnsList.execute({ fields: "ticket { priceTier { name } }" }, ctx),
-    /HTTP 500\).*could not serve the chosen Fields/,
+    /HTTP 500\).*could not serve the chosen fields/,
   );
   const plain = mockCtx([{ status: 500, body: "Internal Server Error" }]);
   await assert.rejects(

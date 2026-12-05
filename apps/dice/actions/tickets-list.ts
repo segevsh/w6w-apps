@@ -9,7 +9,7 @@ export default listAction({
   whereType: "TicketWhereInput",
   fields:
     "id code fullPrice commission diceCommission total claimedAt holder { id firstName lastName email optInPartners } ticketType { id name }",
-  fieldsExample: "seat { name } priceTier { name price } fees { category dice }",
+  fieldsExample: "extras(where: { hasSeparateAccessBarcode: { eq: true } }) { id code }",
   filters: [
     eventFilter,
     idFilter(

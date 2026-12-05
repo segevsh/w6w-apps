@@ -91,7 +91,7 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
       "Fetch one page of DICE partner records. Pass page.nextCursor as After to continue.",
     params: [
       ...filters.map((f) => f.param),
-      ...fieldParams(spec.nodeType, spec.fieldsExample),
+      ...fieldParams(spec.nodeType, spec.fields, spec.fieldsExample),
       {
         key: "first",
         label: "Page size",

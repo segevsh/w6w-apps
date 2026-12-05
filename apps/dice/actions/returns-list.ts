@@ -8,7 +8,7 @@ export default listAction({
   nodeType: "Return",
   whereType: "ReturnWhereInput",
   fields: "id ticketId returnedAt reason order { id purchasedAt } ticket { id total }",
-  fieldsExample: "order { fan { email } event { name } }",
+  fieldsExample: "order { event { name venues { city } } }",
   filters: [
     eventFilter,
     dateFilter("returnedAfter", "returnedAt", "Returned on or after"),

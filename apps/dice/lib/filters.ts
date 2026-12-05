@@ -108,6 +108,7 @@ export function enumFilter(key: string, field: string, label: string, values: st
       key,
       label,
       type: "multiselect",
+      placeholder: "Any",
       options: values.map((v) => ({ value: v, label: v[0] + v.slice(1).toLowerCase() })),
       hint: "Any of these; leave empty for all.",
     },

@@ -9,7 +9,7 @@ export default listAction({
   whereType: "ExtraWhereInput",
   fields:
     "id code fullPrice commission diceCommission total hasSeparateAccessBarcode product { id name } ticket { id }",
-  fieldsExample: "variant { name size } holder { email }",
+  fieldsExample: "ticket { ticketType { name } }",
   filters: [
     eventFilter,
     idFilter("productId", "productId", "Product ID", "The extra's DICE product ID."),

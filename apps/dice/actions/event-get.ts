@@ -33,7 +33,7 @@ const action: ActionDefinition = {
       required: true,
       hint: "GraphQL event ID from List events.",
     },
-    ...fieldParams("Event", "images { type url } venues { city latitude longitude }"),
+    ...fieldParams("Event", DEFAULT_FIELDS, "tickets(first: 5) { totalCount }"),
     overrideParam(eventDocument(DEFAULT_FIELDS), "$id"),
   ],
   output: [
