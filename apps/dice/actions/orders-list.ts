@@ -1,4 +1,4 @@
-import { dateFilter, eventFilter, idsFilter } from "../lib/filters.ts";
+import { dateFilter, eventFilter, idsFilter, row } from "../lib/filters.ts";
 import { listAction } from "../lib/rows.ts";
 
 export default listAction({
@@ -12,8 +12,11 @@ export default listAction({
   fieldsExample: "tickets { ticketType { name priceTiers { name } } }",
   filters: [
     eventFilter,
-    dateFilter("purchasedAfter", "purchasedAt", "Purchased on or after"),
-    dateFilter("purchasedBefore", "purchasedAt", "Purchased before", "lt"),
+    ...row(
+      "purchased",
+      dateFilter("purchasedAfter", "purchasedAt", "Purchased on or after"),
+      dateFilter("purchasedBefore", "purchasedAt", "Purchased before", "lt"),
+    ),
     idsFilter,
   ],
 });

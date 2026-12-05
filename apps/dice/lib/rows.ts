@@ -94,6 +94,7 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
       ...fieldParams(spec.nodeType, spec.fields, spec.fieldsExample),
       {
         key: "first",
+        row: "page",
         label: "Page size",
         type: "number",
         default: 50,
@@ -102,6 +103,7 @@ export function listAction(spec: ListSpec): ActionDefinition<Record<string, unkn
       },
       {
         key: "after",
+        row: "page",
         label: "After",
         type: "string",
         hint: "Opaque page.nextCursor from the previous result.",

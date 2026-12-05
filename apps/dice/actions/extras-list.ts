@@ -1,4 +1,4 @@
-import { boolFilter, eventFilter, idFilter, idsFilter } from "../lib/filters.ts";
+import { boolFilter, eventFilter, idFilter, idsFilter, row } from "../lib/filters.ts";
 import { listAction } from "../lib/rows.ts";
 
 export default listAction({
@@ -11,14 +11,20 @@ export default listAction({
     "id code fullPrice commission diceCommission total hasSeparateAccessBarcode product { id name } ticket { id }",
   fieldsExample: "ticket { ticketType { name } }",
   filters: [
-    eventFilter,
-    idFilter("productId", "productId", "Product ID", "The extra's DICE product ID."),
-    boolFilter(
-      "hasSeparateAccessBarcode",
-      "hasSeparateAccessBarcode",
-      "Separate access barcode",
-      true,
+    ...row(
+      "ids",
+      eventFilter,
+      idFilter("productId", "productId", "Product ID", "The extra's DICE product ID."),
     ),
-    idsFilter,
+    ...row(
+      "more",
+      boolFilter(
+        "hasSeparateAccessBarcode",
+        "hasSeparateAccessBarcode",
+        "Separate access barcode",
+        true,
+      ),
+      idsFilter,
+    ),
   ],
 });

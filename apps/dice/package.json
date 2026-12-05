@@ -1,6 +1,6 @@
 {
   "name": "@w6w-apps/dice",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Read DICE events, ticket types with prices and sales, ticket holders, orders, returns and transfers, and trigger workflows on new orders, returns and ticket transfers.",
   "license": "MIT",
   "author": {

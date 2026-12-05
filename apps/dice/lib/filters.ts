@@ -43,7 +43,6 @@ export function dateFilter(
       label,
       type: "datetime",
       ...(advanced ? { advanced } : {}),
-      hint: operator === "gte" ? "Inclusive (ISO 8601)." : "Exclusive (ISO 8601).",
     },
     build: (value) => ({ [operator]: text(value, key) }),
   };
@@ -122,6 +121,11 @@ export function enumFilter(key: string, field: string, label: string, values: st
       return list.length === 1 ? { eq: list[0] } : { in: [...new Set(list)] };
     },
   };
+}
+
+/** Lay `filters` out side by side on one form row (e.g. a date range's two ends). */
+export function row(id: string, ...filters: Filter[]): Filter[] {
+  return filters.map((f) => ({ ...f, param: { ...f.param, row: id } }));
 }
 
 export const eventFilter = idFilter(
