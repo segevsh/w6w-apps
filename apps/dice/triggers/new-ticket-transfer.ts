@@ -4,7 +4,7 @@ import { sinceTrigger } from "../lib/triggers.ts";
 
 const rows = (value: unknown): unknown[] => (value as { rows?: unknown[] }).rows ?? [];
 
-export default sinceTrigger<{ eventId?: string }>({
+export default sinceTrigger<{ eventId?: string; fields?: string[] }>({
   key: "new-ticket-transfer",
   title: "New Ticket Transfer",
   description: "The run gets each newly recorded DICE ticket transfer.",
@@ -13,7 +13,7 @@ export default sinceTrigger<{ eventId?: string }>({
     label: "Event ID",
     type: "string",
     hint: "Only transfers for this DICE GraphQL event ID. Leave empty for every event.",
-  }],
+  }, transfersList.params!.find((p) => p.key === "fields")!],
   async load(since, params, ctx, at) {
     const out: unknown[] = [];
     let after: string | undefined = at;
@@ -23,6 +23,7 @@ export default sinceTrigger<{ eventId?: string }>({
         transferredAfter: since,
         first: 100,
         ...(params.eventId ? { eventId: params.eventId } : {}),
+        ...(params.fields?.length ? { fields: params.fields } : {}),
         ...(after ? { after } : {}),
       }, ctx) as { rows?: unknown[]; page?: { hasMore?: boolean; nextCursor?: string | null } };
       out.push(...rows(result));
